@@ -29,7 +29,7 @@
   .row{display:flex;gap:10px}.row>div{flex:1}
   small{color:#64748b}
 </style>
-</head>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1220"><link rel="apple-touch-icon" href="icon-192.png"></head>
 <body>
 <div class="wrap">
   <div class="logo">Gym<span>Desk</span></div>
@@ -139,6 +139,11 @@
     </div>
     <label>Facilities (comma separated)</label><input id="pFacilities">
     <button id="saveProfileBtn">Save profile</button>
+    <label>Gym photos (shown on discovery page, like Google)</label>
+    <input id="pPhotos" type="file" accept="image/*" multiple>
+    <button id="uploadPhotosBtn" type="button">Upload photos</button>
+    <button id="locBtn" type="button">📍 Set gym location (use current location)</button>
+    <div id="photoPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
     <div class="msg" id="profileMsg"></div>
   </div>
 </div>
@@ -328,7 +333,7 @@ async function loadProfile(){
   const gymId = $('profileGym').value;
   if(!gymId) return;
   const { data, error } = await sb.from('gyms')
-    .select('name, area, city, address, phone, timings, facilities')
+    .select('name, area, city, address, phone, timings, facilities, photos')
     .eq('id', gymId).single();
   if(error) return show($('profileMsg'), error.message, false);
   $('pName').value = data.name || '';
@@ -338,6 +343,7 @@ async function loadProfile(){
   $('pPhone').value = data.phone || '';
   $('pTimings').value = data.timings || '';
   $('pFacilities').value = (data.facilities || []).join(', ');
+  renderPhotoPreview(data.photos || []);
 }
 
 $('profileGym').onchange = loadProfile;
@@ -377,6 +383,41 @@ async function refresh(){
 }
 $('logoutBtn').onclick = async () => { await sb.auth.signOut(); refresh(); };
 refresh();
+
+function renderPhotoPreview(photos){
+  $('photoPreview').innerHTML = photos.map(u=>'<img src="'+u+'" style="width:96px;height:72px;object-fit:cover;border-radius:10px">').join('');
+}
+$('uploadPhotosBtn').onclick = async () => {
+  const gymId = $('profileGym').value;
+  const files = [...$('pPhotos').files];
+  if(!gymId){ show($('profileMsg'), 'Select your gym first.', false); return; }
+  if(!files.length){ show($('profileMsg'), 'Choose photos first.', false); return; }
+  show($('profileMsg'), 'Uploading ' + files.length + ' photo(s)…', true);
+  const urls = [];
+  for(const f of files){
+    const path = gymId + '/' + Date.now() + '-' + f.name.replace(/[^a-zA-Z0-9.]+/g,'-');
+    const { error } = await sb.storage.from('gym-photos').upload(path, f);
+    if(error){ show($('profileMsg'), 'Upload failed: ' + error.message, false); return; }
+    urls.push(sb.storage.from('gym-photos').getPublicUrl(path).data.publicUrl);
+  }
+  const { data: gym } = await sb.from('gyms').select('photos').eq('id', gymId).single();
+  const all = [...((gym && gym.photos) || []), ...urls];
+  const { error } = await sb.from('gyms').update({ photos: all }).eq('id', gymId);
+  if(error){ show($('profileMsg'), 'Save failed: ' + error.message, false); return; }
+  renderPhotoPreview(all);
+  show($('profileMsg'), '✅ Photos uploaded. They now show on the discovery page.', true);
+};
+
+$('locBtn').onclick = () => {
+  const gymId = $('profileGym').value;
+  if(!gymId){ show($('profileMsg'), 'Select your gym first.', false); return; }
+  if(!navigator.geolocation){ show($('profileMsg'), 'Location not supported.', false); return; }
+  show($('profileMsg'), 'Getting location… stand inside your gym.', true);
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const { error } = await sb.from('gyms').update({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }).eq('id', gymId);
+    show($('profileMsg'), error ? 'Location save failed: ' + error.message : '✅ Gym location saved. Customers can now find you by distance.', !error);
+  }, () => show($('profileMsg'), 'Location permission denied.', false));
+};
 </script>
 </body>
 </html>

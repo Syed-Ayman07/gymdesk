@@ -38,7 +38,7 @@
   .close{background:none;border:none;color:#94a3b8;float:right;font-size:20px;cursor:pointer}
   footer{max-width:1100px;margin:auto;padding:10px 24px 36px;color:#64748b;font-size:13px}
 </style>
-</head>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1220"><link rel="apple-touch-icon" href="icon-192.png"></head>
 <body>
 <header>
   <div><div class="logo">Gym<span>Desk</span></div><div class="tag">Your Gym. One Platform.</div></div>
@@ -55,8 +55,9 @@
   <select id="area"><option value="">All areas</option></select>
   <select id="sort">
     <option value="name">Sort: Name</option>
-    <option value="price">Sort: Lowest monthly price</option>
+    <option value="price">Sort: Lowest monthly price</option><option value="near">Sort: Nearest first</option>
   </select>
+  <button id="nearBtn" class="btn" style="flex:0 0 auto;width:auto;padding:13px 18px">📍 Gyms near me</button>
 </div>
 
 <div class="grid" id="grid"></div>
@@ -88,7 +89,8 @@ const SUPABASE_URL='https://rlsoykzaportszrldezi.supabase.co';
 const SUPABASE_KEY='sb_publishable__G2d5NaopD7s2lwSVdDHvg_54TXb0e4';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let gyms=[], plansByGym={}, applyGym=null;
+let gyms=[], plansByGym={}, applyGym=null, myPos=null;
+function distKm(g){if(!myPos||g.latitude==null||g.longitude==null)return null;const R=6371,dLa=(g.latitude-myPos.lat)*Math.PI/180,dLo=(g.longitude-myPos.lng)*Math.PI/180;const a=Math.sin(dLa/2)**2+Math.cos(myPos.lat*Math.PI/180)*Math.cos(g.latitude*Math.PI/180)*Math.sin(dLo/2)**2;return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function monthlyPrice(g){const ps=(plansByGym[g.id]||[]);const m=ps.find(p=>p.duration_months===1);return m?Number(m.price):(ps.length?Math.min(...ps.map(p=>Number(p.price)/p.duration_months)):Infinity);}
@@ -108,19 +110,21 @@ async function load(){
 function render(){
   const q=$('q').value.trim().toLowerCase(), area=$('area').value, sort=$('sort').value;
   let list=gyms.filter(g=>(!q||g.name.toLowerCase().includes(q)||(g.area||'').toLowerCase().includes(q))&&(!area||g.area===area));
-  if(sort==='price')list.sort((a,b)=>monthlyPrice(a)-monthlyPrice(b));else list.sort((a,b)=>a.name.localeCompare(b.name));
+  if(sort==='price')list.sort((a,b)=>monthlyPrice(a)-monthlyPrice(b));else if(sort==='near')list.sort((a,b)=>(distKm(a)??1e9)-(distKm(b)??1e9));else list.sort((a,b)=>a.name.localeCompare(b.name));
   $('empty').textContent=list.length?'':'No gyms match your search yet.';
   $('grid').innerHTML=list.map(g=>{
     const ps=plansByGym[g.id]||[];
     return `<div class="card">
+      ${g.photos&&g.photos.length?`<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px">${g.photos.map(u=>`<img src="${esc(u)}" alt="${esc(g.name)}" style="width:100%;max-width:260px;height:160px;object-fit:cover;border-radius:12px;flex:0 0 auto">`).join('')}</div>`:''}
       <h3>${esc(g.name)}</h3>
-      <div class="meta">📍 ${esc(g.area||'')}${g.city?', '+esc(g.city):''}<br>${g.timings?'🕐 '+esc(g.timings)+'<br>':''}${g.address?esc(g.address):''}</div>
+      <div class="meta">📍 ${esc(g.area||'')}${g.city?', '+esc(g.city):''}<br>${g.timings?'🕐 '+esc(g.timings)+'<br>':''}${g.address?esc(g.address):''}${distKm(g)!=null?'<br>📏 '+distKm(g).toFixed(1)+' km away':''}</div>
       ${g.facilities&&g.facilities.length?`<div class="fac">${g.facilities.map(f=>`<span>${esc(f)}</span>`).join('')}</div>`:''}
       <div class="plans">${ps.length?ps.map(p=>`<div class="plan"><span>${esc(p.name)} · ${p.duration_months} month${p.duration_months>1?'s':''}</span><b>₹${Number(p.price).toLocaleString('en-IN')}</b></div>`).join(''):'<div class="meta">Plans coming soon — contact the gym.</div>'}</div>
       <button class="btn" onclick="openApply('${g.id}')">Apply online</button>
     </div>`;
   }).join('');
 }
+$('nearBtn').onclick=()=>{if(!navigator.geolocation){alert('Location not supported on this device.');return;}$('nearBtn').textContent='Locating…';navigator.geolocation.getCurrentPosition(pos=>{myPos={lat:pos.coords.latitude,lng:pos.coords.longitude};$('sort').value='near';$('nearBtn').textContent='📍 Near me ✓';render();},()=>{$('nearBtn').textContent='📍 Gyms near me';alert('Location permission denied. Allow location to see nearby gyms.');});};
 $('q').addEventListener('input',render);$('area').addEventListener('change',render);$('sort').addEventListener('change',render);
 
 function openApply(id){

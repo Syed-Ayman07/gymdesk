@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GymDesk Admin</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1220">
+<style>*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#0b1220;color:#e8eef7}
+header{padding:20px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b}
+.logo{font-size:24px;font-weight:800}.logo span{color:#22c55e}.wrap{max-width:1100px;margin:0 auto;padding:24px}
+.card{background:#111c30;border:1px solid #1e293b;border-radius:16px;padding:20px;margin-bottom:16px}
+input{width:100%;padding:13px 16px;border-radius:12px;border:1px solid #1e293b;background:#0b1220;color:#e8eef7;margin:8px 0}
+button{background:#22c55e;color:#06210f;border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}
+button.secondary{background:#1e293b;color:#e8eef7}button.danger{background:#ef4444;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:#111c30;border:1px solid #1e293b;border-radius:16px;padding:18px}.stat b{font-size:28px;display:block}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;background:#1e293b;font-size:12px;margin-left:8px}
+.meta{color:#94a3b8;line-height:1.6}.msg{margin-top:10px}.hidden{display:none}</style></head><body>
+<header><div class="logo">Gym<span>Desk</span> Admin</div><button id="logout" class="secondary hidden">Log out</button></header>
+<div class="wrap">
+<div class="card" id="loginCard"><h2>Platform admin login</h2><p class="meta">Only the GymDesk platform owner can access this page.</p>
+<input id="email" type="email" placeholder="Admin email"><input id="password" type="password" placeholder="Password">
+<button id="loginBtn">Log in</button><div class="msg" id="loginMsg"></div></div>
+<div id="panel" class="hidden">
+<div class="stats">
+<div class="stat"><b id="sGyms">0</b>Total gyms</div><div class="stat"><b id="sPending">0</b>Pending approval</div>
+<div class="stat"><b id="sPublished">0</b>Published</div><div class="stat"><b id="sMembers">0</b>Total members</div>
+<div class="stat"><b id="sApps">0</b>Applications</div></div>
+<h2>Gyms</h2><div id="gyms"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+const sb=window.supabase.createClient('https://rlsoykzaportszrldezi.supabase.co','sb_publishable__G2d5NaopD7s2lwSVdDHvg_54TXb0e4');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function check(){
+ const {data:{user}}=await sb.auth.getUser(); if(!user)return;
+ const {data:profile}=await sb.from('profiles').select('role,full_name').eq('id',user.id).single();
+ if(!profile||profile.role!=='platform_admin'){$('loginMsg').textContent='This account is not platform admin.';await sb.auth.signOut();return;}
+ $('loginCard').classList.add('hidden');$('panel').classList.remove('hidden');$('logout').classList.remove('hidden');load();
+}
+async function load(){
+ const {data:gyms}=await sb.from('gyms').select('*').order('created_at',{ascending:false});
+ const {count:members}=await sb.from('members').select('*',{count:'exact',head:true});
+ const {count:apps}=await sb.from('applications').select('*',{count:'exact',head:true});
+ $('sGyms').textContent=(gyms||[]).length;
+ $('sPending').textContent=(gyms||[]).filter(g=>g.status==='pending_review').length;
+ $('sPublished').textContent=(gyms||[]).filter(g=>g.is_published).length;
+ $('sMembers').textContent=members||0;$('sApps').textContent=apps||0;
+ $('gyms').innerHTML=(gyms||[]).map(g=>`<div class="card"><h3>${esc(g.name)}<span class="badge">${esc(g.status)}</span><span class="badge">${g.is_published?'Published':'Hidden'}</span></h3>
+ <div class="meta">📍 ${esc(g.area||'')}, ${esc(g.city||'')} · ${esc(g.phone||'')} · ${esc(g.timings||'')}<br>${esc(g.address||'')}</div>
+ <div style="margin-top:12px">
+ ${g.status!=='approved'?`<button onclick="act('${g.id}','approve')">✅ Approve & publish</button>`:''}
+ ${g.is_published?`<button class="secondary" onclick="act('${g.id}','hide')">Hide</button>`:`<button onclick="act('${g.id}','publish')">Publish</button>`}
+ ${g.status!=='rejected'?`<button class="danger" onclick="act('${g.id}','reject')">Reject</button>`:''}
+ </div></div>`).join('')||'<div class="card">No gyms yet.</div>';
+}
+async function act(id,action){
+ let patch={};
+ if(action==='approve')patch={status:'approved',is_published:true};
+ if(action==='publish')patch={status:'approved',is_published:true};
+ if(action==='hide')patch={is_published:false};
+ if(action==='reject'){if(!confirm('Reject this gym?'))return;patch={status:'rejected',is_published:false};}
+ const {error}=await sb.from('gyms').update(patch).eq('id',id);
+ if(error)alert(error.message);else load();
+}
+$('loginBtn').onclick=async()=>{
+ const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+ if(error)$('loginMsg').textContent=error.message;else check();
+};
+$('logout').onclick=async()=>{await sb.auth.signOut();location.reload();};
+check();
+</script></body></html>
