@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GymDesk — Register Your Gym</title>
+<meta name="description" content="Register your gym on GymDesk. Your Gym. One Platform.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1220;color:#e8eef7;min-height:100vh;padding:24px 16px}
+  .wrap{max-width:560px;margin:0 auto}
+  .logo{font-size:28px;font-weight:800}.logo span{color:#22c55e}
+  .tag{color:#94a3b8;margin:4px 0 24px}
+  .card{background:#111a2e;border:1px solid #1e2b45;border-radius:16px;padding:24px;margin-bottom:16px}
+  h2{font-size:18px;margin-bottom:16px}
+  label{display:block;font-size:13px;color:#94a3b8;margin:14px 0 6px}
+  input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #263654;background:#0b1220;color:#e8eef7;font-size:15px}
+  button{width:100%;padding:14px;border:0;border-radius:10px;background:#22c55e;color:#04150a;font-weight:700;font-size:16px;margin-top:20px;cursor:pointer}
+  button:disabled{opacity:.5;cursor:wait}
+  .ghost{background:transparent;border:1px solid #263654;color:#e8eef7}
+  .msg{margin-top:14px;padding:12px;border-radius:10px;font-size:14px;display:none;white-space:pre-wrap}
+  .ok{background:#052e16;color:#86efac;display:block}
+  .err{background:#3b0a0a;color:#fca5a5;display:block}
+  .hidden{display:none}
+  .gym{border:1px solid #263654;border-radius:12px;padding:14px;margin-top:12px}
+  .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}
+  .pending{background:#3a2a05;color:#fcd34d}.approved{background:#052e16;color:#86efac}.rejected,.suspended{background:#3b0a0a;color:#fca5a5}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  small{color:#64748b}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">Gym<span>Desk</span></div>
+  <div class="tag">Your Gym. One Platform.</div>
+
+  <!-- Auth -->
+  <div class="card" id="authCard">
+    <h2 id="authTitle">Create owner account</h2>
+    <label>Full name</label>
+    <input id="fullName" placeholder="Your name" autocomplete="name">
+    <label>Email</label>
+    <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+    <label>Password</label>
+    <input id="password" type="password" placeholder="Minimum 6 characters" autocomplete="new-password">
+    <button id="authBtn">Create account</button>
+    <button class="ghost" id="toggleAuth">Already have an account? Log in</button>
+    <div class="msg" id="authMsg"></div>
+  </div>
+
+  <!-- Register gym -->
+  <div class="card hidden" id="gymCard">
+    <h2>Register your gym</h2>
+    <small id="whoami"></small>
+    <label>Gym name *</label>
+    <input id="gymName" placeholder="e.g. Beyond Fitness">
+    <div class="row">
+      <div><label>Area</label><input id="area" placeholder="Toli Chowki"></div>
+      <div><label>City</label><input id="city" value="Hyderabad"></div>
+    </div>
+    <label>Address</label>
+    <input id="address" placeholder="Street, landmark">
+    <div class="row">
+      <div><label>Gym phone</label><input id="phone" placeholder="9876543210" inputmode="numeric"></div>
+      <div><label>Timings</label><input id="timings" placeholder="5 AM – 10 PM"></div>
+    </div>
+    <label>Facilities (comma separated)</label>
+    <input id="facilities" placeholder="Strength Training, Cardio Zone, Personal Training">
+    <button id="registerBtn">Submit for approval</button>
+    <div class="msg" id="gymMsg"></div>
+    <h2 style="margin-top:24px">My gyms</h2>
+    <div id="myGyms"><small>Loading…</small></div>
+    <button class="ghost" id="logoutBtn">Log out</button>
+  </div>
+
+  <!-- Membership plans -->
+  <div class="card hidden" id="plansCard">
+    <h2>Membership plans & prices</h2>
+    <label>Select your gym</label>
+    <select id="planGym"></select>
+    <label>Plan name *</label>
+    <input id="planName" placeholder="e.g. Monthly, Quarterly, Yearly">
+    <div class="row">
+      <div><label>Duration (months) *</label>
+        <select id="planDuration">
+          <option value="1">1 month</option>
+          <option value="3">3 months</option>
+          <option value="6">6 months</option>
+          <option value="12">12 months</option>
+        </select></div>
+      <div><label>Price (₹) *</label><input id="planPrice" type="number" min="1" placeholder="1200" inputmode="numeric"></div>
+    </div>
+    <button id="addPlanBtn">Add plan</button>
+    <div class="msg" id="planMsg"></div>
+    <h2 style="margin-top:24px">Plans</h2>
+    <div id="planList"><small>Select a gym to see its plans.</small></div>
+  </div>
+
+  <!-- Staff -->
+  <div class="card hidden" id="staffCard">
+    <h2>Staff & permissions</h2>
+    <small>Staff must sign up once on GymDesk first, then invite them by email.</small>
+    <label>Select your gym</label>
+    <select id="staffGym"></select>
+    <label>Staff email *</label>
+    <input id="staffEmail" type="email" placeholder="staff@example.com">
+    <label>Role</label>
+    <select id="staffRole">
+      <option value="receptionist">Receptionist</option>
+      <option value="manager">Manager</option>
+    </select>
+    <label>Permissions</label>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">
+      <label style="margin:0"><input type="checkbox" id="permMembers" checked style="width:auto"> Members</label>
+      <label style="margin:0"><input type="checkbox" id="permPayments" checked style="width:auto"> Payments</label>
+      <label style="margin:0"><input type="checkbox" id="permReports" style="width:auto"> Reports</label>
+    </div>
+    <button id="inviteBtn">Invite staff</button>
+    <div class="msg" id="staffMsg"></div>
+    <h2 style="margin-top:24px">Team</h2>
+    <div id="staffList"><small>Select a gym to see its team.</small></div>
+  </div>
+
+  <!-- Gym profile -->
+  <div class="card hidden" id="profileCard">
+    <h2>Gym profile setup</h2>
+    <label>Select your gym</label>
+    <select id="profileGym"></select>
+    <label>Gym name</label><input id="pName">
+    <div class="row">
+      <div><label>Area</label><input id="pArea"></div>
+      <div><label>City</label><input id="pCity"></div>
+    </div>
+    <label>Address</label><input id="pAddress">
+    <div class="row">
+      <div><label>Gym phone</label><input id="pPhone" inputmode="numeric"></div>
+      <div><label>Timings</label><input id="pTimings"></div>
+    </div>
+    <label>Facilities (comma separated)</label><input id="pFacilities">
+    <button id="saveProfileBtn">Save profile</button>
+    <div class="msg" id="profileMsg"></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://rlsoykzaportszrldezi.supabase.co';
+const SUPABASE_KEY = 'sb_publishable__G2d5NaopD7s2lwSVdDHvg_54TXb0e4';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let mode = 'signup';
+
+function show(el, text, ok){ el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+function slugify(s){ return s.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+
+$('toggleAuth').onclick = () => {
+  mode = mode === 'signup' ? 'login' : 'signup';
+  $('authTitle').textContent = mode === 'signup' ? 'Create owner account' : 'Log in';
+  $('authBtn').textContent = mode === 'signup' ? 'Create account' : 'Log in';
+  $('toggleAuth').textContent = mode === 'signup' ? 'Already have an account? Log in' : 'New here? Create account';
+  $('fullName').parentElement.style.display = '';
+};
+
+$('authBtn').onclick = async () => {
+  const email = $('email').value.trim(), password = $('password').value;
+  if(!email || password.length < 6) return show($('authMsg'), 'Enter email and a password of at least 6 characters.', false);
+  $('authBtn').disabled = true;
+  try{
+    if(mode === 'signup'){
+      const { data, error } = await sb.auth.signUp({ email, password,
+        options:{ data:{ full_name: $('fullName').value.trim() } } });
+      if(error) throw error;
+      if(!data.session) show($('authMsg'), 'Account created. Check your email to confirm, then log in.', true);
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if(error) throw error;
+    }
+    refresh();
+  }catch(e){ show($('authMsg'), e.message, false); }
+  $('authBtn').disabled = false;
+};
+
+$('registerBtn').onclick = async () => {
+  const name = $('gymName').value.trim();
+  if(!name) return show($('gymMsg'), 'Gym name is required.', false);
+  const phone = $('phone').value.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'');
+  if(phone && !/^[6-9]\d{9}$/.test(phone)) return show($('gymMsg'), 'Enter a valid 10-digit Indian mobile number.', false);
+  $('registerBtn').disabled = true;
+  try{
+    const { data:{ user } } = await sb.auth.getUser();
+    const slug = slugify(name) + '-' + Math.random().toString(36).slice(2,7);
+    const { error } = await sb.from('gyms').insert({
+      owner_id: user.id, name, slug,
+      area: $('area').value.trim() || null,
+      city: $('city').value.trim() || 'Hyderabad',
+      address: $('address').value.trim() || null,
+      phone: phone || null,
+      timings: $('timings').value.trim() || null,
+      facilities: $('facilities').value.split(',').map(s=>s.trim()).filter(Boolean),
+      status: 'pending_review', is_published: false
+    });
+    if(error) throw error;
+    show($('gymMsg'), '✅ ' + name + ' submitted! GymDesk will review and approve your gym. You will get dashboard access after approval.', true);
+    $('gymName').value=''; loadMyGyms();
+  }catch(e){ show($('gymMsg'), e.message, false); }
+  $('registerBtn').disabled = false;
+};
+
+async function loadMyGyms(){
+  const { data:{ user } } = await sb.auth.getUser();
+  const { data, error } = await sb.from('gyms')
+    .select('id, name, area, city, status, is_published, created_at')
+    .eq('owner_id', user.id)
+    .order('created_at', { ascending:false });
+  if(error){ $('myGyms').innerHTML = '<small>' + error.message + '</small>'; return; }
+  if(!data.length){ $('myGyms').innerHTML = '<small>No gyms yet. Register your first gym above.</small>'; return; }
+  $('myGyms').innerHTML = data.map(g =>
+    '<div class="gym"><strong>' + g.name + '</strong> ' +
+    '<span class="badge ' + (g.status==='pending_review'?'pending':g.status) + '">' +
+    g.status.replace('_',' ') + '</span><br><small>' +
+    [g.area, g.city].filter(Boolean).join(', ') +
+    (g.is_published ? ' · Published' : ' · Not published yet') + '</small></div>'
+  ).join('');
+  const sel = $('planGym'); const keep = sel.value;
+  sel.innerHTML = data.map(g => '<option value="' + g.id + '">' + g.name + ' (' + g.status.replace('_',' ') + ')</option>').join('');
+  if(keep && data.some(g => g.id === keep)) sel.value = keep;
+  const ssel = $('staffGym'); const skeep = ssel.value;
+  ssel.innerHTML = sel.innerHTML;
+  if(skeep && data.some(g => g.id === skeep)) ssel.value = skeep;
+  const psel = $('profileGym'); const pkeep = psel.value;
+  psel.innerHTML = sel.innerHTML;
+  if(pkeep && data.some(g => g.id === pkeep)) psel.value = pkeep;
+  loadPlans(); loadStaff(); loadProfile();
+}
+
+
+async function loadPlans(){
+  const gymId = $('planGym').value;
+  if(!gymId){ $('planList').innerHTML = '<small>No gym selected.</small>'; return; }
+  const { data, error } = await sb.from('membership_plans')
+    .select('id, name, duration_months, price, is_active')
+    .eq('gym_id', gymId)
+    .order('duration_months', { ascending:true });
+  if(error){ $('planList').innerHTML = '<small>' + error.message + '</small>'; return; }
+  if(!data.length){ $('planList').innerHTML = '<small>No plans yet. Add your first plan above.</small>'; return; }
+  $('planList').innerHTML = data.map(pl =>
+    '<div class="gym"><strong>' + pl.name + '</strong> ' +
+    '<span class="badge ' + (pl.is_active ? 'approved' : 'rejected') + '">' + (pl.is_active ? 'active' : 'inactive') + '</span>' +
+    '<br><small>' + pl.duration_months + (pl.duration_months === 1 ? ' month' : ' months') +
+    ' · ₹' + Number(pl.price).toLocaleString('en-IN') + '</small>' +
+    '<button class="ghost" style="margin-top:10px;padding:10px" onclick="togglePlan(\'' + pl.id + '\',' + (!pl.is_active) + ')">' +
+    (pl.is_active ? 'Deactivate' : 'Activate') + '</button></div>'
+  ).join('');
+}
+
+async function togglePlan(id, active){
+  const { error } = await sb.from('membership_plans').update({ is_active: active }).eq('id', id);
+  if(error) return show($('planMsg'), error.message, false);
+  loadPlans();
+}
+
+$('planGym').onchange = loadPlans;
+
+$('addPlanBtn').onclick = async () => {
+  const gymId = $('planGym').value;
+  const name = $('planName').value.trim();
+  const duration = parseInt($('planDuration').value, 10);
+  const price = parseFloat($('planPrice').value);
+  if(!gymId) return show($('planMsg'), 'Register a gym first, then add plans.', false);
+  if(!name) return show($('planMsg'), 'Plan name is required.', false);
+  if(!(price > 0)) return show($('planMsg'), 'Enter a valid price in rupees.', false);
+  $('addPlanBtn').disabled = true;
+  try{
+    const { error } = await sb.from('membership_plans').insert({
+      gym_id: gymId, name, duration_months: duration, price, is_active: true
+    });
+    if(error) throw error;
+    show($('planMsg'), '✅ ' + name + ' plan added — ' + duration + (duration===1?' month':' months') + ' for ₹' + price.toLocaleString('en-IN') + '.', true);
+    $('planName').value=''; $('planPrice').value='';
+    loadPlans();
+  }catch(e){ show($('planMsg'), e.message, false); }
+  $('addPlanBtn').disabled = false;
+};
+
+
+async function loadStaff(){
+  const gymId = $('staffGym').value;
+  if(!gymId){ $('staffList').innerHTML = '<small>No gym selected.</small>'; return; }
+  const { data, error } = await sb.rpc('list_staff', { p_gym_id: gymId });
+  if(error){ $('staffList').innerHTML = '<small>' + error.message + '</small>'; return; }
+  if(!data.length){ $('staffList').innerHTML = '<small>No staff yet. Invite your first receptionist above.</small>'; return; }
+  $('staffList').innerHTML = data.map(s => {
+    const perms = Object.keys(s.permissions || {}).filter(k => s.permissions[k]).join(', ') || 'none';
+    return '<div class="gym"><strong>' + (s.full_name || s.email) + '</strong> ' +
+      '<span class="badge approved">' + s.role + '</span>' +
+      '<br><small>' + s.email + ' · Permissions: ' + perms + '</small></div>';
+  }).join('');
+}
+
+$('staffGym').onchange = loadStaff;
+
+$('inviteBtn').onclick = async () => {
+  const gymId = $('staffGym').value;
+  const email = $('staffEmail').value.trim();
+  if(!gymId) return show($('staffMsg'), 'Register a gym first.', false);
+  if(!email) return show($('staffMsg'), 'Enter the staff email.', false);
+  $('inviteBtn').disabled = true;
+  try{
+    const { data, error } = await sb.rpc('invite_staff', {
+      p_gym_id: gymId,
+      p_email: email,
+      p_role: $('staffRole').value,
+      p_permissions: {
+        members: $('permMembers').checked,
+        payments: $('permPayments').checked,
+        reports: $('permReports').checked
+      }
+    });
+    if(error) throw error;
+    show($('staffMsg'), data, data.startsWith('✅'));
+    if(data.startsWith('✅')){ $('staffEmail').value=''; loadStaff(); }
+  }catch(e){ show($('staffMsg'), e.message, false); }
+  $('inviteBtn').disabled = false;
+};
+
+
+async function loadProfile(){
+  const gymId = $('profileGym').value;
+  if(!gymId) return;
+  const { data, error } = await sb.from('gyms')
+    .select('name, area, city, address, phone, timings, facilities')
+    .eq('id', gymId).single();
+  if(error) return show($('profileMsg'), error.message, false);
+  $('pName').value = data.name || '';
+  $('pArea').value = data.area || '';
+  $('pCity').value = data.city || '';
+  $('pAddress').value = data.address || '';
+  $('pPhone').value = data.phone || '';
+  $('pTimings').value = data.timings || '';
+  $('pFacilities').value = (data.facilities || []).join(', ');
+}
+
+$('profileGym').onchange = loadProfile;
+
+$('saveProfileBtn').onclick = async () => {
+  const gymId = $('profileGym').value;
+  const name = $('pName').value.trim();
+  if(!gymId || !name) return show($('profileMsg'), 'Select a gym and enter its name.', false);
+  const phone = $('pPhone').value.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'');
+  if(phone && !/^[6-9]\d{9}$/.test(phone)) return show($('profileMsg'), 'Enter a valid 10-digit Indian mobile number.', false);
+  $('saveProfileBtn').disabled = true;
+  try{
+    const { error } = await sb.from('gyms').update({
+      name,
+      area: $('pArea').value.trim() || null,
+      city: $('pCity').value.trim() || 'Hyderabad',
+      address: $('pAddress').value.trim() || null,
+      phone: phone || null,
+      timings: $('pTimings').value.trim() || null,
+      facilities: $('pFacilities').value.split(',').map(s=>s.trim()).filter(Boolean)
+    }).eq('id', gymId);
+    if(error) throw error;
+    show($('profileMsg'), '✅ Gym profile saved.', true);
+    loadMyGyms();
+  }catch(e){ show($('profileMsg'), e.message, false); }
+  $('saveProfileBtn').disabled = false;
+};
+
+async function refresh(){
+  const { data:{ session } } = await sb.auth.getSession();
+  $('authCard').classList.toggle('hidden', !!session);
+  $('gymCard').classList.toggle('hidden', !session);
+  $('plansCard').classList.toggle('hidden', !session);
+  $('staffCard').classList.toggle('hidden', !session);
+  $('profileCard').classList.toggle('hidden', !session);
+  if(session){ $('whoami').textContent = 'Logged in as ' + session.user.email; loadMyGyms(); }
+}
+$('logoutBtn').onclick = async () => { await sb.auth.signOut(); refresh(); };
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GymDesk — Your Gym. One Platform.</title>
+<meta name="description" content="GymDesk is a gym management and discovery platform. Gyms manage members, payments and staff. Customers discover gyms, compare plans and join online.">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1220;color:#e8eef7;min-height:100vh}
+  .wrap{max-width:1000px;margin:auto;padding:24px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  .logo{font-size:26px;font-weight:800}.logo span{color:#22c55e}
+  nav a{color:#cbd5e1;text-decoration:none;margin-left:18px;font-size:15px}
+  nav a:hover{color:#22c55e}
+  .hero{padding:64px 0 36px;text-align:center}
+  .hero h1{font-size:clamp(36px,7vw,64px);line-height:1.05}
+  .hero h1 span{color:#22c55e}
+  .hero p{color:#94a3b8;font-size:18px;max-width:680px;margin:18px auto 0;line-height:1.6}
+  .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+  .btn{padding:15px 28px;border-radius:14px;font-weight:800;font-size:16px;text-decoration:none}
+  .btn-green{background:#22c55e;color:#052e16}
+  .btn-dark{background:#16263f;color:#7dd3fc;border:1px solid #1e293b}
+  .roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:44px 0}
+  .card{background:#111c30;border:1px solid #1e293b;border-radius:18px;padding:26px}
+  .card h3{font-size:20px;margin-bottom:10px}
+  .card p{color:#94a3b8;line-height:1.65;font-size:15px}
+  .card a{display:inline-block;margin-top:16px;color:#22c55e;font-weight:700;text-decoration:none}
+  footer{color:#64748b;font-size:13px;text-align:center;padding:28px 0 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Gym<span>Desk</span></div>
+    <nav>
+      <a href="discover.html">Discover gyms</a>
+      <a href="register.html">For gym owners</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="member.html">My membership</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Your Gym.<br><span>One Platform.</span></h1>
+    <p>GymDesk connects gym owners, staff and members. Gyms manage members, payments, renewals and staff from one dashboard. Customers discover gyms, compare plans and prices, and join online.</p>
+    <div class="cta">
+      <a class="btn btn-green" href="discover.html">Find a gym</a>
+      <a class="btn btn-dark" href="register.html">Register your gym</a>
+    </div>
+  </section>
+
+  <section class="roles">
+    <div class="card">
+      <h3>🏋️ Gym owners</h3>
+      <p>Register your gym, set plans and prices, invite staff with permissions, approve online admissions, track revenue with AI insights and send WhatsApp reminders.</p>
+      <a href="dashboard.html">Open dashboard →</a>
+    </div>
+    <div class="card">
+      <h3>🔎 Members & customers</h3>
+      <p>Discover real gyms near you, compare monthly to yearly plans, apply online from home, then track your membership, expiry and payments.</p>
+      <a href="discover.html">Discover gyms →</a>
+    </div>
+    <div class="card">
+      <h3>🧑‍💼 Gym staff</h3>
+      <p>Receptionists register walk-ins, collect payments and renew memberships — with exactly the permissions the owner gives them.</p>
+      <a href="dashboard.html">Staff login →</a>
+    </div>
+  </section>
+
+  <footer>GymDesk · Built by Syed Ayman · Hyderabad, India</footer>
+</div>
+</body>
+</html>

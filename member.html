@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GymDesk — My Membership</title>
+<meta name="description" content="GymDesk member portal — your membership, expiry and payments in one place.">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b1220;color:#e8eef7;min-height:100vh}
+  .wrap{max-width:760px;margin:auto;padding:24px}
+  .logo{font-size:24px;font-weight:800}.logo span{color:#22c55e}
+  .tag{color:#94a3b8;font-size:13px}
+  .card{background:#111c30;border:1px solid #1e293b;border-radius:18px;padding:24px;margin-top:18px}
+  h1{font-size:28px;margin-top:18px}h2{font-size:20px;text-transform:capitalize}
+  label{display:block;font-size:13px;color:#94a3b8;margin:14px 0 6px}
+  input,select{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #1e293b;background:#0b1220;color:#e8eef7;font-size:15px}
+  .btn{display:block;width:100%;margin-top:16px;padding:13px;border:none;border-radius:12px;background:#22c55e;color:#052e16;font-weight:800;font-size:15px;cursor:pointer}
+  .btn2{background:#16263f;color:#7dd3fc}
+  .msg{margin-top:12px;font-size:14px;min-height:20px}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #1e293b;font-size:15px;flex-wrap:wrap}
+  .badge{background:#14532d;color:#4ade80;font-size:12px;padding:3px 10px;border-radius:999px;text-transform:capitalize}
+  .badge.exp{background:#7f1d1d;color:#fca5a5}
+  .big{font-size:34px;font-weight:800;color:#22c55e}
+  .hidden{display:none}
+  a{color:#7dd3fc;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">Gym<span>Desk</span></div>
+  <div class="tag">Your Gym. One Platform.</div>
+
+  <div id="authCard" class="card">
+    <h2 id="authTitle">Member login</h2>
+    <div id="nameWrap" class="hidden"><label>Full name</label><input id="name" placeholder="Your name"></div>
+    <label>Email</label><input id="email" type="email" placeholder="you@example.com">
+    <label>Password</label><input id="password" type="password" placeholder="Your password">
+    <button class="btn" id="authBtn" onclick="auth()">Log in</button>
+    <div class="msg"><a onclick="toggleAuth()" id="toggleLink">New here? Create a member account</a></div>
+    <div class="msg" id="authMsg"></div>
+  </div>
+
+  <div id="portal" class="hidden">
+    <h1>My membership</h1>
+    <div class="tag" id="who"></div>
+    <div id="memberships"></div>
+
+    <div class="card">
+      <h2>Link my gym membership</h2>
+      <div class="tag">Joined at the gym desk? Enter the mobile number you gave the gym to link your membership to this account.</div>
+      <label>Mobile number (10 digits)</label>
+      <input id="claimPhone" inputmode="numeric" placeholder="9876543210">
+      <button class="btn btn2" onclick="claim()">Link membership</button>
+      <div class="msg" id="claimMsg"></div>
+    </div>
+
+    <button class="btn btn2" onclick="logout()">Log out</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL='https://rlsoykzaportszrldezi.supabase.co';
+const SUPABASE_KEY='sb_publishable__G2d5NaopD7s2lwSVdDHvg_54TXb0e4';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let mode='login', user=null;
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function toggleAuth(){
+  mode=mode==='login'?'signup':'login';
+  $('authTitle').textContent=mode==='login'?'Member login':'Create member account';
+  $('authBtn').textContent=mode==='login'?'Log in':'Create account';
+  $('nameWrap').classList.toggle('hidden',mode==='login');
+  $('toggleLink').textContent=mode==='login'?'New here? Create a member account':'Already have an account? Log in';
+}
+async function auth(){
+  const email=$('email').value.trim(), password=$('password').value;
+  $('authMsg').textContent='Please wait…';
+  if(mode==='signup'){
+    const {error}=await sb.auth.signUp({email,password,options:{data:{full_name:$('name').value.trim()}}});
+    $('authMsg').textContent=error?error.message:'Account created. Confirm your email if asked, then log in.';
+    if(!error)toggleAuth();
+  }else{
+    const {error}=await sb.auth.signInWithPassword({email,password});
+    if(error){$('authMsg').textContent=error.message;return;}
+    init();
+  }
+}
+async function logout(){await sb.auth.signOut();location.reload();}
+
+async function init(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)return;
+  user=session.user;
+  $('authCard').classList.add('hidden');
+  $('portal').classList.remove('hidden');
+  $('who').textContent=user.email;
+  loadMemberships();
+}
+
+async function loadMemberships(){
+  const box=$('memberships');
+  const {data:members,error}=await sb.from('members').select('*').eq('user_id',user.id);
+  if(error){box.innerHTML='<div class="card">Could not load: '+esc(error.message)+'</div>';return;}
+  if(!members.length){box.innerHTML='<div class="card">No membership linked yet. Link it below with your mobile number, or discover a gym and apply online.</div>';return;}
+  let html='';
+  for(const m of members){
+    const {data:gym}=await sb.from('gyms').select('name,area,city,timings').eq('id',m.gym_id).single();
+    const {data:plan}=m.plan_id?await sb.from('membership_plans').select('*').eq('id',m.plan_id).single():{data:null};
+    const {data:pays}=await sb.from('payments').select('*').eq('member_id',m.id).order('created_at',{ascending:false});
+    const days=Math.ceil((new Date(m.expiry_date)-new Date())/86400000);
+    html+=`<div class="card">
+      <h2>${esc(gym?gym.name:'Your gym')}</h2>
+      <div class="tag">${esc(gym?(gym.area||'')+', '+(gym.city||''):'')} ${gym&&gym.timings?'· '+esc(gym.timings):''}</div>
+      <div class="row"><span>Status</span><span class="badge ${days<0?'exp':''}">${days<0?'Expired':m.status}</span></div>
+      <div class="row"><span>Plan</span><b>${plan?esc(plan.name)+' · '+plan.duration_months+' month(s)':'—'}</b></div>
+      <div class="row"><span>Joined</span><span>${m.joining_date}</span></div>
+      <div class="row"><span>Expires</span><span>${m.expiry_date}</span></div>
+      <div class="row"><span>Days left</span><span class="big">${Math.max(days,0)}</span></div>
+      <h2 style="margin-top:16px;font-size:16px">Payments</h2>
+      ${(pays||[]).length?pays.map(p=>`<div class="row"><span>${new Date(p.paid_at||p.created_at).toLocaleDateString('en-IN')} · ${esc(p.method)}</span><span>₹${Number(p.amount).toLocaleString('en-IN')} · ${esc(p.status)}</span></div>`).join(''):'<div class="row">No payments yet.</div>'}
+      <button class="btn" onclick="requestRenewal('${m.gym_id}','${m.plan_id||''}','${esc(m.full_name)}','${m.phone}')">Request renewal</button>
+      <div class="msg" id="renew-${m.gym_id}"></div>
+    </div>`;
+  }
+  box.innerHTML=html;
+}
+
+async function requestRenewal(gymId,planId,name,phone){
+  const {error}=await sb.from('applications').insert({gym_id:gymId,applicant_name:name,phone:phone,plan_id:planId||null,preferred_start_date:new Date().toISOString().slice(0,10),status:'pending'});
+  $('renew-'+gymId).textContent=error?('Could not send: '+error.message):'✅ Renewal request sent to your gym. They will confirm and collect payment.';
+}
+
+async function claim(){
+  let phone=$('claimPhone').value.replace(/\D/g,'');
+  if(phone.length===12&&phone.startsWith('91'))phone=phone.slice(2);
+  if(!/^[6-9]\d{9}$/.test(phone)){$('claimMsg').textContent='Enter a valid 10-digit mobile number.';return;}
+  $('claimMsg').textContent='Linking…';
+  const {data,error}=await sb.rpc('claim_membership',{p_phone:phone});
+  if(error){$('claimMsg').textContent='Could not link: '+error.message;return;}
+  $('claimMsg').textContent=data;
+  loadMemberships();
+}
+init();
+</script>
+</body>
+</html>
